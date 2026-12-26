@@ -407,6 +407,25 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("accountSearch").addEventListener("input", loadAccountsTable);
   document.getElementById("challanSearch").addEventListener("input", loadChallansTable);
   document.getElementById("challanTypeFilter").addEventListener("change", loadChallansTable);
+  const exportBtn = document.getElementById("btnExportCsv");
+  if (exportBtn) {
+    exportBtn.addEventListener("click", (e) => {
+      if (!API.isStatic) return;
+      e.preventDefault();
+      try {
+        const csv = API.exportCsvStatic();
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "bank_challans.csv";
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+  }
   document.getElementById("btnRefreshStats").addEventListener("click", loadSystemStats);
   document.getElementById("bankSettingsForm").addEventListener("submit", async (e) => {
     e.preventDefault();
