@@ -2,6 +2,15 @@
 
 const DENOM_ORDER = [500, 200, 100, 50, 20, 10];
 
+function escapeHtml(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function showToast(message, type = "") {
   const el = document.getElementById("toast");
   el.textContent = message;
@@ -97,24 +106,31 @@ async function loadAccountsTable() {
       tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:#64748b;">No matching passbook accounts found.</td></tr>`;
       return;
     }
-    tbody.innerHTML = cachedAccounts.map((acc) => {
-      const stCls = acc.status === "Active" ? "badge-deposit" : acc.status === "Frozen" ? "badge-withdrawal" : "badge-generated";
-      return `
+    tbody.innerHTML = cachedAccounts
+      .map((acc) => {
+        const stCls =
+          acc.status === "Active"
+            ? "badge-deposit"
+            : acc.status === "Frozen"
+            ? "badge-withdrawal"
+            : "badge-generated";
+        return `
         <tr>
-          <td><strong>${acc.account_no}</strong></td>
-          <td><code>${acc.barcode}</code></td>
-          <td>${acc.holder_name}</td>
-          <td>${acc.account_type}</td>
-          <td>${acc.branch_name}<br/><small style="color:#64748b">${acc.ifsc_code}</small></td>
-          <td><strong>${acc.balance_formatted}</strong></td>
-          <td><span class="badge ${stCls}">${acc.status}</span></td>
+          <td><strong>${escapeHtml(acc.account_no)}</strong></td>
+          <td><code>${escapeHtml(acc.barcode)}</code></td>
+          <td>${escapeHtml(acc.holder_name)}</td>
+          <td>${escapeHtml(acc.account_type)}</td>
+          <td>${escapeHtml(acc.branch_name)}<br/><small style="color:#64748b">${escapeHtml(acc.ifsc_code)}</small></td>
+          <td><strong>${escapeHtml(acc.balance_formatted)}</strong></td>
+          <td><span class="badge ${stCls}">${escapeHtml(acc.status)}</span></td>
           <td class="action-cell">
-            <button class="btn btn-outline btn-sm" data-edit-acc="${acc.id}">Edit</button>
-            <button class="btn btn-danger btn-sm" data-del-acc="${acc.id}" data-del-name="${acc.holder_name}">Delete</button>
+            <button class="btn btn-outline btn-sm" data-edit-acc="${escapeHtml(acc.id)}">Edit</button>
+            <button class="btn btn-danger btn-sm" data-del-acc="${escapeHtml(acc.id)}" data-del-name="${escapeHtml(acc.holder_name)}">Delete</button>
           </td>
         </tr>
       `;
-    }).join("");
+      })
+      .join("");
 
     tbody.querySelectorAll("[data-edit-acc]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -138,7 +154,7 @@ async function loadAccountsTable() {
     });
   } catch (err) {
     if (!(await handleUnauthorized(err))) {
-      tbody.innerHTML = `<tr><td colspan="8" class="inline-error">${err.message}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="inline-error">${escapeHtml(err.message)}</td></tr>`;
     }
   }
 }
@@ -154,25 +170,27 @@ async function loadChallansTable() {
       tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:#64748b;">No challans found.</td></tr>`;
       return;
     }
-    tbody.innerHTML = rows.map((c) => {
-      const typeCls = c.transaction_type === "Deposit" ? "badge-deposit" : "badge-withdrawal";
-      const stCls = `badge-${c.status.toLowerCase()}`;
-      return `
+    tbody.innerHTML = rows
+      .map((c) => {
+        const typeCls = c.transaction_type === "Deposit" ? "badge-deposit" : "badge-withdrawal";
+        const stCls = `badge-${String(c.status || "").toLowerCase()}`;
+        return `
         <tr>
-          <td><strong>${c.challan_no}</strong></td>
-          <td>${c.date_display} <small style="color:#64748b">${c.time_display}</small></td>
-          <td>${c.account_no}</td>
-          <td>${c.holder_name}</td>
-          <td><span class="badge ${typeCls}">${c.transaction_type}</span></td>
-          <td><strong>${c.amount_formatted}</strong></td>
-          <td><span class="badge ${stCls}">${c.status}</span></td>
+          <td><strong>${escapeHtml(c.challan_no)}</strong></td>
+          <td>${escapeHtml(c.date_display)} <small style="color:#64748b">${escapeHtml(c.time_display)}</small></td>
+          <td>${escapeHtml(c.account_no)}</td>
+          <td>${escapeHtml(c.holder_name)}</td>
+          <td><span class="badge ${typeCls}">${escapeHtml(c.transaction_type)}</span></td>
+          <td><strong>${escapeHtml(c.amount_formatted)}</strong></td>
+          <td><span class="badge ${stCls}">${escapeHtml(c.status)}</span></td>
           <td class="action-cell">
-            <button class="btn btn-outline btn-sm" data-view-challan="${c.challan_no}">View / Print</button>
-            <button class="btn btn-danger btn-sm" data-del-challan="${c.challan_no}">Delete</button>
+            <button class="btn btn-outline btn-sm" data-view-challan="${escapeHtml(c.challan_no)}">View / Print</button>
+            <button class="btn btn-danger btn-sm" data-del-challan="${escapeHtml(c.challan_no)}">Delete</button>
           </td>
         </tr>
       `;
-    }).join("");
+      })
+      .join("");
 
     tbody.querySelectorAll("[data-view-challan]").forEach((btn) => {
       btn.addEventListener("click", () => openReceiptModal(btn.dataset.viewChallan));
@@ -193,7 +211,7 @@ async function loadChallansTable() {
     });
   } catch (err) {
     if (!(await handleUnauthorized(err))) {
-      tbody.innerHTML = `<tr><td colspan="8" class="inline-error">${err.message}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="inline-error">${escapeHtml(err.message)}</td></tr>`;
     }
   }
 }
@@ -227,7 +245,6 @@ async function openReceiptModal(challanNo) {
     } else {
       dSec.classList.add("hidden");
     }
-
     document.getElementById("receiptModal").classList.remove("hidden");
   } catch (err) {
     showToast(err.message, "error");
@@ -260,36 +277,40 @@ async function loadSystemStats() {
 
     const db = s.database;
     document.getElementById("dbStatusList").innerHTML = `
-      <div class="kv-row"><span>Active Engine</span><strong>${db.engine_label}</strong></div>
-      <div class="kv-row"><span>MySQL Target</span><strong>${db.mysql_target}</strong></div>
+      <div class="kv-row"><span>Active Engine</span><strong>${escapeHtml(db.engine_label)}</strong></div>
+      <div class="kv-row"><span>MySQL Target</span><strong>${escapeHtml(db.mysql_target)}</strong></div>
       <div class="kv-row"><span>MySQL Driver Installed</span><strong>${db.mysql_driver_installed ? "Yes" : "No"}</strong></div>
-      <div class="kv-row"><span>Schema File</span><strong>${db.schema_file}</strong></div>
-      <div class="kv-row"><span>Note</span><strong style="max-width:60%;font-weight:500;">${db.note}</strong></div>
+      <div class="kv-row"><span>Schema File</span><strong>${escapeHtml(db.schema_file)}</strong></div>
+      <div class="kv-row"><span>Note</span><strong style="max-width:60%;font-weight:500;">${escapeHtml(db.note)}</strong></div>
     `;
 
     const hw = s.hardware;
     document.getElementById("hwStatusList").innerHTML = `
       <div class="kv-row"><span>Main Controller</span><strong>Raspberry Pi 4 (Flask REST API)</strong></div>
-      <div class="kv-row"><span>Barcode Scanner</span><strong>${hw.barcode_scanner.status}</strong></div>
-      <div class="kv-row"><span>Scanner Port</span><strong>${hw.barcode_scanner.port}</strong></div>
-      <div class="kv-row"><span>Thermal Printer</span><strong>${hw.thermal_printer.status}</strong></div>
-      <div class="kv-row"><span>Printer Device</span><strong>${hw.thermal_printer.device}</strong></div>
+      <div class="kv-row"><span>Barcode Scanner</span><strong>${escapeHtml(hw.barcode_scanner.status)}</strong></div>
+      <div class="kv-row"><span>Scanner Port</span><strong>${escapeHtml(hw.barcode_scanner.port)}</strong></div>
+      <div class="kv-row"><span>Thermal Printer</span><strong>${escapeHtml(hw.thermal_printer.status)}</strong></div>
+      <div class="kv-row"><span>Printer Device</span><strong>${escapeHtml(hw.thermal_printer.device)}</strong></div>
     `;
 
     const logsBody = document.getElementById("logsTableBody");
     const logs = s.recent_logs || [];
     logsBody.innerHTML = logs.length
-      ? logs.map((l) => `
+      ? logs
+          .map(
+            (l) => `
           <tr>
-            <td><small>${l.created_at}</small></td>
-            <td><code>${l.event_type}</code></td>
-            <td>${l.source}</td>
-            <td>${l.message}</td>
+            <td><small>${escapeHtml(l.created_at)}</small></td>
+            <td><code>${escapeHtml(l.event_type)}</code></td>
+            <td>${escapeHtml(l.source)}</td>
+            <td>${escapeHtml(l.message)}</td>
             <td>
-              <button class="btn btn-danger btn-sm" data-del-log="${l.id}">Delete</button>
+              <button class="btn btn-danger btn-sm" data-del-log="${escapeHtml(l.id)}">Delete</button>
             </td>
           </tr>
-        `).join("")
+        `
+          )
+          .join("")
       : `<tr><td colspan="5" style="text-align:center;color:#64748b;">No logs yet.</td></tr>`;
 
     logsBody.querySelectorAll("[data-del-log]").forEach((btn) => {
@@ -319,6 +340,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   } catch (_) {
     setAuthenticatedUI(null);
   }
+
+  // Keep multiple open tabs synced when running in static localStorage mode
+  window.addEventListener("storage", (e) => {
+    if (e.key === API.storageKey && !document.getElementById("adminDashboard").classList.contains("hidden")) {
+      loadAccountsTable();
+      loadBankSettings();
+    }
+  });
 
   // Show / Hide password eye toggle
   document.getElementById("btnTogglePassword").addEventListener("click", () => {
@@ -378,7 +407,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("accountForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const errEl = document.getElementById("accountFormError");
+    const saveBtn = document.getElementById("btnSaveAccount");
     errEl.classList.add("hidden");
+    saveBtn.disabled = true;
+    const origLabel = saveBtn.textContent;
+    saveBtn.textContent = "Saving...";
+
     const fd = new FormData(e.target);
     const payload = Object.fromEntries(fd.entries());
     const editId = payload.edit_id;
@@ -390,16 +424,20 @@ document.addEventListener("DOMContentLoaded", async () => {
         showToast("Passbook account updated!", "success");
       } else {
         await API.createAccount(payload);
+        document.getElementById("accountSearch").value = "";
         showToast("New passbook account added!", "success");
       }
       e.target.reset();
       document.getElementById("accountFormCard").classList.add("hidden");
-      loadAccountsTable();
+      await loadAccountsTable();
     } catch (err) {
       if (!(await handleUnauthorized(err))) {
         errEl.textContent = err.message;
         errEl.classList.remove("hidden");
       }
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = origLabel;
     }
   });
 
@@ -407,6 +445,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("accountSearch").addEventListener("input", loadAccountsTable);
   document.getElementById("challanSearch").addEventListener("input", loadChallansTable);
   document.getElementById("challanTypeFilter").addEventListener("change", loadChallansTable);
+
   const exportBtn = document.getElementById("btnExportCsv");
   if (exportBtn) {
     exportBtn.addEventListener("click", (e) => {
@@ -426,7 +465,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     });
   }
+
   document.getElementById("btnRefreshStats").addEventListener("click", loadSystemStats);
+
   document.getElementById("bankSettingsForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const errEl = document.getElementById("settingsError");
@@ -446,6 +487,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     }
   });
+
   document.getElementById("btnClearLogs").addEventListener("click", async () => {
     if (!confirm("Clear ALL system event logs?")) return;
     try {
@@ -456,9 +498,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!(await handleUnauthorized(err))) showToast(err.message, "error");
     }
   });
+
   document.getElementById("btnCloseModal").addEventListener("click", () => {
     document.getElementById("receiptModal").classList.add("hidden");
   });
+
   document.getElementById("receiptModal").addEventListener("click", (e) => {
     if (e.target.id === "receiptModal") e.target.classList.add("hidden");
   });
