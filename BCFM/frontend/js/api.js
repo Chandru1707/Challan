@@ -10,7 +10,11 @@
 // IMPORTANT: Use the "anon" / "publishable" PUBLIC key ONLY. NEVER put the "service_role" key here!
 const SUPABASE_URL = "https://vgenqofkjbrngjsedfyf.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_xivu5a0pAo4I13FKs7PFdg_Isz2zzu0";
-const ADMIN_EMAIL_DOMAIN = "bcfm.local"; // typing username "admin" signs in as "admin@bcfm.local"
+const ADMIN_EMAIL_DOMAIN = "bcfm.local"; // fallback domain for other short usernames
+const ADMIN_USERNAME_MAP = {
+  admin: "chandruae1707@gmail.com",
+  chandru: "chandruae1707@gmail.com",
+};
 
 // Optional: if using Flask backend on Render/Railway instead of Supabase:
 const API_BASE_URL = ""; // e.g. "https://your-backend.onrender.com"
@@ -318,7 +322,10 @@ const SupabaseStore = (() => {
 
       if (route === "/api/admin/login" && method === "POST") {
         const rawUser = String(body.username || "").trim();
-        const email = rawUser.includes("@") ? rawUser : `${rawUser}@${ADMIN_EMAIL_DOMAIN}`;
+        const lowerUser = rawUser.toLowerCase();
+        const email = rawUser.includes("@")
+          ? rawUser
+          : ADMIN_USERNAME_MAP[lowerUser] || `${rawUser}@${ADMIN_EMAIL_DOMAIN}`;
         const password = String(body.password || "");
         const res = await fetch(`${BASE}/auth/v1/token?grant_type=password`, {
           method: "POST",
