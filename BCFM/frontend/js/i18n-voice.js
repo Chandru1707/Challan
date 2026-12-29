@@ -1,12 +1,14 @@
 /* =====================================================================
-   Multi-Language (English, Tamil, Hindi) UI & Voice Speaker Assistant
-   Uses the Web Speech API (speechSynthesis) with smart voice selection.
+   Multi-Language (English, Tamil, Hindi) UI & AI Voice Speaker Assistant
+   - Smart voice scoring prefers natural / neural / Google / Online AI voices.
+   - Automatic cloud TTS audio fallback when a device lacks Tamil/Hindi OS voices,
+     so English, Tamil (தமிழ்), and Hindi (हिन्दी) all speak clearly everywhere.
    ===================================================================== */
 
 const LANG_CONFIG = {
-  en: { label: "English", short: "EN", locale: "en-IN", altPrefix: "en" },
-  ta: { label: "தமிழ்", short: "தமிழ்", locale: "ta-IN", altPrefix: "ta" },
-  hi: { label: "हिन्दी", short: "हिन्दी", locale: "hi-IN", altPrefix: "hi" },
+  en: { label: "English", short: "EN", locale: "en-IN", altPrefix: "en", ttsCode: "en-IN" },
+  ta: { label: "தமிழ்", short: "தமிழ்", locale: "ta-IN", altPrefix: "ta", ttsCode: "ta" },
+  hi: { label: "हिन्दी", short: "हिन्दी", locale: "hi-IN", altPrefix: "hi", ttsCode: "hi" },
 };
 
 const UI_TEXT = {
@@ -27,12 +29,11 @@ const UI_TEXT = {
     step6Short: "Generated",
     step7Short: "Print & Submit",
     s1Title: "Place Your Passbook Near the Barcode Scanner",
-    s1Desc: "Hold your passbook barcode in front of the scanner slot, type an account number, or tap a sample passbook below to test.",
+    s1Desc: "Hold your passbook barcode in front of the scanner slot or enter your account number below.",
     s1Ready: "READY TO SCAN",
     s1Listening: "USB Barcode Scanner Listening · Press Enter after scan",
     s1Placeholder: "Enter Barcode (e.g. BC1234567890) or Account No",
     s1ScanBtn: "Scan",
-    s1TrayTitle: "Tap a Sample Passbook to Simulate Scan",
     s2Title: "Barcode Scanner Read Successfully",
     s2Desc: "Account information captured from your passbook barcode.",
     s2Found: "Account Found",
@@ -95,12 +96,11 @@ const UI_TEXT = {
     step6Short: "உருவானது",
     step7Short: "அச்சு & சமர்ப்பி",
     s1Title: "உங்கள் பாஸ்புக்கை பார்கோடு ஸ்கேனருக்கு அருகில் வைக்கவும்",
-    s1Desc: "உங்கள் பாஸ்புக் பார்கோடை ஸ்கேனரில் காட்டவும், கணக்கு எண்ணை உள்ளிடவும் அல்லது கீழே உள்ள மாதிரி பாஸ்புக்கை தட்டவும்.",
+    s1Desc: "உங்கள் பாஸ்புக் பார்கோடை ஸ்கேனரில் காட்டவும் அல்லது கீழே உங்கள் கணக்கு எண்ணை உள்ளிடவும்.",
     s1Ready: "ஸ்கேன் செய்ய தயார்",
     s1Listening: "USB பார்கோடு ஸ்கேனர் தயாராக உள்ளது · Enter அழுத்தவும்",
     s1Placeholder: "பார்கோடு (எ.கா. BC1234567890) அல்லது கணக்கு எண்",
     s1ScanBtn: "ஸ்கேன்",
-    s1TrayTitle: "ஸ்கேன் செய்ய ஒரு மாதிரி பாஸ்புக்கை தட்டவும்",
     s2Title: "பார்கோடு வெற்றிகரமாக படிக்கப்பட்டது",
     s2Desc: "உங்கள் பாஸ்புக்கிலிருந்து கணக்கு தகவல் பெறப்பட்டது.",
     s2Found: "கணக்கு கிடைத்தது",
@@ -163,12 +163,11 @@ const UI_TEXT = {
     step6Short: "चालान बना",
     step7Short: "प्रिंट व जमा",
     s1Title: "अपनी पासबुक बारकोड स्कैनर के पास रखें",
-    s1Desc: "पासबुक का बारकोड स्कैनर के सामने रखें, खाता संख्या लिखें या नीचे नमूना पासबुक पर टैप करें।",
+    s1Desc: "पासबुक का बारकोड स्कैनर के सामने रखें या नीचे अपनी खाता संख्या दर्ज करें।",
     s1Ready: "स्कैन करने के लिए तैयार",
     s1Listening: "USB बारकोड स्कैनर तैयार है · स्कैन के बाद Enter दबाएँ",
     s1Placeholder: "बारकोड (जैसे BC1234567890) या खाता संख्या",
     s1ScanBtn: "स्कैन",
-    s1TrayTitle: "स्कैन के लिए किसी नमूना पासबुक पर टैप करें",
     s2Title: "बारकोड सफलतापूर्वक पढ़ा गया",
     s2Desc: "आपकी पासबुक से खाता जानकारी प्राप्त हो गई है।",
     s2Found: "खाता मिल गया",
@@ -218,40 +217,67 @@ const UI_TEXT = {
 
 const VOICE_TEXT = {
   en: {
-    step1: "Welcome to the Bank Challan Filling Machine. Please place your passbook near the barcode scanner.",
-    step2: "Account found. Barcode read successfully.",
-    step3: "Fetching your account details. Please wait.",
-    step4: "Please select Deposit or Withdrawal on the touchscreen.",
-    step5Deposit: "Enter the number of notes for each denomination. For example, five hundred, two hundred, or one hundred rupee notes. Then press OK to generate your challan.",
-    step5Withdrawal: "Please enter the withdrawal amount using the touchscreen keypad, then press OK.",
-    step6: (amount) => `Challan generated successfully for rupees ${amount}.`,
-    step7: "Your completed challan is printed. Please collect it and submit it to the bank counter. Thank you.",
+    langSwitched: "English language selected.",
+    step1: "Step 1. Welcome to the Bank Challan Filling Machine. Please place your passbook barcode near the scanner, or enter your account number and press Scan.",
+    step2: "Step 2. Account found. Your passbook barcode was read successfully.",
+    step3: "Step 3. Fetching your account details. Please wait a moment.",
+    step4: "Step 4. Please select Deposit to add cash, or Withdrawal to take cash.",
+    step5Deposit: "Step 5. You selected Deposit. Enter the number of notes for each denomination, such as five hundred, two hundred, or one hundred rupees. Then press OK to generate your challan.",
+    step5Withdrawal: "Step 5. You selected Withdrawal. Please enter the withdrawal amount using the keypad, then press OK to generate your challan.",
+    denomNote: (note) => `Enter the number of ${note} rupee notes.`,
+    quickAmount: (amount) => `${amount} rupees selected. Press OK to generate your challan.`,
+    step6: (amount) => `Step 6. Challan generated successfully for rupees ${amount}.`,
+    step7: "Step 7. Your challan is ready. Please print it and submit it at the bank counter. Thank you.",
+    printing: "Opening print preview for your challan receipt.",
     submitted: "Your challan has been submitted to the bank. Thank you for banking with us.",
-    errorPrefix: "Attention: ",
+    emptyScan: "Please scan a passbook barcode or enter an account number.",
+    noNotes: "Please enter at least one currency note count.",
+    minAmt: (amt) => `Please enter an amount of at least ${amt} rupees.`,
+    maxAmt: (amt) => `Maximum single challan amount is ${amt} rupees.`,
+    insufficientBal: (bal) => `Insufficient balance. Available balance is ${bal}.`,
+    errorPrefix: "Attention. ",
   },
   ta: {
-    step1: "வங்கி சலான் நிரப்பும் இயந்திரத்திற்கு வரவேற்கிறோம். தயவுசெய்து உங்கள் பாஸ்புக்கை பார்கோடு ஸ்கேனருக்கு அருகில் வைக்கவும்.",
-    step2: "கணக்கு கிடைத்தது. பார்கோடு வெற்றிகரமாக படிக்கப்பட்டது.",
-    step3: "உங்கள் கணக்கு விவரங்கள் பெறப்படுகின்றன. தயவுசெய்து காத்திருக்கவும்.",
-    step4: "தொடுதிரையில் பணம் செலுத்துதல் அல்லது பணம் எடுத்தல் என்பதைத் தேர்ந்தெடுக்கவும்.",
-    step5Deposit: "ஒவ்வொரு நோட்டின் எண்ணிக்கையையும் உள்ளிடவும். உதாரணமாக ஐநூறு, இருநூறு, நூறு ரூபாய் நோட்டுகள். பின்னர் சலான் உருவாக்க சரி என்பதை அழுத்தவும்.",
-    step5Withdrawal: "விசைப்பலகையைப் பயன்படுத்தி எடுக்கும் தொகையை உள்ளிட்டு, சரி என்பதை அழுத்தவும்.",
-    step6: (amount) => `${amount} ரூபாய்க்கு சலான் வெற்றிகரமாக உருவாக்கப்பட்டது.`,
-    step7: "உங்கள் சலான் அச்சிடப்பட்டுள்ளது. இதை எடுத்து வங்கி கவுண்டரில் சமர்ப்பிக்கவும். நன்றி.",
-    submitted: "உங்கள் சலான் வங்கியில் சமர்ப்பிக்கப்பட்டது. நன்றி.",
-    errorPrefix: "கவனம்: ",
+    langSwitched: "தமிழ் மொழி தேர்ந்தெடுக்கப்பட்டது.",
+    step1: "படி ஒன்று. வங்கி சலான் நிரப்பும் இயந்திரத்திற்கு வரவேற்கிறோம். தயவுசெய்து உங்கள் பாஸ்புக் பார்கோடை ஸ்கேனரில் காட்டவும், அல்லது உங்கள் கணக்கு எண்ணை உள்ளிட்டு ஸ்கேன் அழுத்தவும்.",
+    step2: "படி இரண்டு. கணக்கு கிடைத்தது. உங்கள் பாஸ்புக் பார்கோடு வெற்றிகரமாக படிக்கப்பட்டது.",
+    step3: "படி மூன்று. உங்கள் கணக்கு விவரங்கள் பெறப்படுகின்றன. தயவுசெய்து சிறிது நேரம் காத்திருக்கவும்.",
+    step4: "படி நான்கு. பணம் செலுத்த டெபாசிட், அல்லது பணம் எடுக்க வித்ட்ராயல் என்பதைத் தேர்ந்தெடுக்கவும்.",
+    step5Deposit: "படி ஐந்து. பணம் செலுத்துதலைத் தேர்ந்தெடுத்துள்ளீர்கள். ஒவ்வொரு நோட்டின் எண்ணிக்கையையும் உள்ளிடவும். உதாரணமாக ஐநூறு, இருநூறு, நூறு ரூபாய் நோட்டுகள். பின்னர் சலான் உருவாக்க சரி என்பதை அழுத்தவும்.",
+    step5Withdrawal: "படி ஐந்து. பணம் எடுத்தலைத் தேர்ந்தெடுத்துள்ளீர்கள். விசைப்பலகையைப் பயன்படுத்தி எடுக்கும் தொகையை உள்ளிட்டு, சரி என்பதை அழுத்தவும்.",
+    denomNote: (note) => `${note} ரூபாய் நோட்டுகளின் எண்ணிக்கையை உள்ளிடவும்.`,
+    quickAmount: (amount) => `${amount} ரூபாய் தேர்ந்தெடுக்கப்பட்டது. சலான் உருவாக்க சரி என்பதை அழுத்தவும்.`,
+    step6: (amount) => `படி ஆறு. ${amount} ரூபாய்க்கு சலான் வெற்றிகரமாக உருவாக்கப்பட்டது.`,
+    step7: "படி ஏழு. உங்கள் சலான் தயாராக உள்ளது. இதை அச்சிட்டு வங்கி கவுண்டரில் சமர்ப்பிக்கவும். நன்றி.",
+    printing: "சலான் ரசீதை அச்சிடத் தயாராகிறது.",
+    submitted: "உங்கள் சலான் வங்கியில் சமர்ப்பிக்கப்பட்டது. எங்களைத் தேர்ந்தெடுத்ததற்கு நன்றி.",
+    emptyScan: "தயவுசெய்து பாஸ்புக் பார்கோடை ஸ்கேன் செய்யவும் அல்லது கணக்கு எண்ணை உள்ளிடவும்.",
+    noNotes: "தயவுசெய்து குறைந்தது ஒரு நோட்டு எண்ணிக்கையையாவது உள்ளிடவும்.",
+    minAmt: (amt) => `குறைந்தது ${amt} ரூபாய் தொகையை உள்ளிடவும்.`,
+    maxAmt: (amt) => `அதிகபட்ச சலான் தொகை ${amt} ரூபாய் ஆகும்.`,
+    insufficientBal: (bal) => `போதுமான இருப்பு இல்லை. கிடைக்கும் இருப்பு ${bal}.`,
+    errorPrefix: "கவனம். ",
   },
   hi: {
-    step1: "बैंक चालान भरने की मशीन में आपका स्वागत है। कृपया अपनी पासबुक बारकोड स्कैनर के पास रखें।",
-    step2: "खाता मिल गया। बारकोड सफलतापूर्वक पढ़ा गया।",
-    step3: "आपके खाते का विवरण प्राप्त किया जा रहा है। कृपया प्रतीक्षा करें।",
-    step4: "कृपया टचस्क्रीन पर जमा या निकासी चुनें।",
-    step5Deposit: "कृपया प्रत्येक नोट की संख्या दर्ज करें। जैसे पांच सौ, दो सौ, और सौ रुपये के नोट। फिर चालान बनाने के लिए ओके दबाएं।",
-    step5Withdrawal: "कृपया कीपैड से निकासी राशि दर्ज करें और ओके दबाएं।",
-    step6: (amount) => `${amount} रुपये का चालान सफलतापूर्वक बन गया है।`,
-    step7: "आपका चालान प्रिंट हो गया है। कृपया इसे लेकर बैंक काउंटर पर जमा करें। धन्यवाद।",
+    langSwitched: "हिन्दी भाषा चुनी गई है।",
+    step1: "चरण एक। बैंक चालान भरने की मशीन में आपका स्वागत है। कृपया अपनी पासबुक बारकोड स्कैनर के पास रखें, या अपना खाता नंबर दर्ज करके स्कैन दबाएँ।",
+    step2: "चरण दो। खाता मिल गया। आपकी पासबुक का बारकोड सफलतापूर्वक पढ़ा गया।",
+    step3: "चरण तीन। आपके खाते का विवरण प्राप्त किया जा रहा है। कृपया प्रतीक्षा करें।",
+    step4: "चरण चार। पैसे जमा करने के लिए जमा, या पैसे निकालने के लिए निकासी चुनें।",
+    step5Deposit: "चरण पाँच। आपने जमा चुना है। प्रत्येक नोट की संख्या दर्ज करें, जैसे पाँच सौ, दो सौ, और सौ रुपये के नोट। फिर चालान बनाने के लिए ओके दबाएँ।",
+    step5Withdrawal: "चरण पाँच। आपने निकासी चुनी है। कृपया कीपैड से राशि दर्ज करें और चालान बनाने के लिए ओके दबाएँ।",
+    denomNote: (note) => `${note} रुपये के नोटों की संख्या दर्ज करें।`,
+    quickAmount: (amount) => `${amount} रुपये चुने गए। चालान बनाने के लिए ओके दबाएँ।`,
+    step6: (amount) => `चरण छह। ${amount} रुपये का चालान सफलतापूर्वक बन गया है।`,
+    step7: "चरण सात। आपका चालान तैयार है। कृपया इसे प्रिंट करके बैंक काउंटर पर जमा करें। धन्यवाद।",
+    printing: "आपकी चालान रसीद प्रिंट के लिए खोली जा रही है।",
     submitted: "आपका चालान बैंक में जमा कर दिया गया है। धन्यवाद।",
-    errorPrefix: "ध्यान दें: ",
+    emptyScan: "कृपया पासबुक बारकोड स्कैन करें या खाता नंबर दर्ज करें।",
+    noNotes: "कृपया कम से कम एक नोट की संख्या दर्ज करें।",
+    minAmt: (amt) => `कृपया कम से कम ${amt} रुपये की राशि दर्ज करें।`,
+    maxAmt: (amt) => `अधिकतम चालान राशि ${amt} रुपये है।`,
+    insufficientBal: (bal) => `पर्याप्त शेष राशि नहीं है। उपलब्ध राशि ${bal} है।`,
+    errorPrefix: "ध्यान दें। ",
   },
 };
 
@@ -261,36 +287,123 @@ const VoiceAssistant = {
   voices: [],
   supported: "speechSynthesis" in window,
   currentUtterance: null,
+  currentAudio: null,
+  audioSeq: 0,
   lastSpokenStepKey: null,
+  pendingUnlockSpeak: false,
 
   init() {
     if (!LANG_CONFIG[this.lang]) this.lang = "en";
     if (this.supported) {
-      const load = () => { this.voices = window.speechSynthesis.getVoices() || []; };
+      const load = () => {
+        this.voices = window.speechSynthesis.getVoices() || [];
+      };
       load();
       window.speechSynthesis.onvoiceschanged = load;
     }
     this.syncControls();
     this.applyLanguage(this.lang);
+
+    // If browser blocks autoplay before the first tap, speak Step 1 on first interaction
+    const unlock = (e) => {
+      if (!this.pendingUnlockSpeak || !this.enabled) return;
+      if (e.target && e.target.closest && (e.target.closest(".lang-btn") || e.target.closest("#btnVoiceToggle"))) {
+        this.pendingUnlockSpeak = false;
+        return;
+      }
+      this.pendingUnlockSpeak = false;
+      if (typeof state !== "undefined") {
+        const amt = state.challan ? state.challan.amount : 0;
+        this.speakStep(state.step, state.transactionType, amt, { force: true });
+      }
+    };
+    document.addEventListener("pointerdown", unlock, { once: true, capture: true });
   },
 
   t(key) {
     return (UI_TEXT[this.lang] && UI_TEXT[this.lang][key]) || UI_TEXT.en[key] || key;
   },
 
+  tv(key, ...args) {
+    const dict = VOICE_TEXT[this.lang] || VOICE_TEXT.en;
+    const val = dict[key] !== undefined ? dict[key] : VOICE_TEXT.en[key];
+    return typeof val === "function" ? val(...args) : val || "";
+  },
+
+  // Score available browser voices and prefer natural / neural / Google AI voices
   pickVoice(langCode) {
     const cfg = LANG_CONFIG[langCode] || LANG_CONFIG.en;
     if (!this.voices.length && this.supported) {
       this.voices = window.speechSynthesis.getVoices() || [];
     }
-    return (
-      this.voices.find((v) => v.lang.toLowerCase() === cfg.locale.toLowerCase()) ||
-      this.voices.find((v) => v.lang.toLowerCase().startsWith(cfg.altPrefix)) ||
-      null
-    );
+    const loc = cfg.locale.toLowerCase();
+    const pref = cfg.altPrefix.toLowerCase();
+
+    const matches = this.voices.filter((v) => {
+      const vl = (v.lang || "").toLowerCase().replace("_", "-");
+      return vl === loc || vl.startsWith(pref + "-") || vl === pref;
+    });
+    if (!matches.length) return null;
+
+    const score = (v) => {
+      const name = (v.name || "").toLowerCase();
+      const vl = (v.lang || "").toLowerCase().replace("_", "-");
+      let s = 0;
+      if (vl === loc) s += 30;
+      if (name.includes("natural") || name.includes("neural")) s += 40;
+      if (name.includes("google")) s += 35;
+      if (name.includes("online") || name.includes("wavenet") || name.includes("premium")) s += 25;
+      if (name.includes("pallavi") || name.includes("valluvar")) s += 20; // Microsoft Tamil Neural
+      if (name.includes("swara") || name.includes("madhur")) s += 20; // Microsoft Hindi Neural
+      if (name.includes("neerja") || name.includes("prabhat")) s += 20; // Microsoft Indian English Neural
+      if (v.localService === false) s += 10; // cloud neural voice
+      return s;
+    };
+
+    return matches.sort((a, b) => score(b) - score(a))[0];
+  },
+
+  splitChunks(text, maxLen = 170) {
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    if (clean.length <= maxLen) return clean ? [clean] : [];
+    const sentences = clean.split(/(?<=[.!?।])\s+/);
+    const chunks = [];
+    let buf = "";
+    for (const s of sentences) {
+      if ((buf + " " + s).trim().length <= maxLen) {
+        buf = (buf + " " + s).trim();
+      } else {
+        if (buf) chunks.push(buf);
+        if (s.length <= maxLen) {
+          buf = s;
+        } else {
+          // Split overly long sentence on commas/spaces
+          const words = s.split(" ");
+          buf = "";
+          for (const w of words) {
+            if ((buf + " " + w).trim().length <= maxLen) {
+              buf = (buf + " " + w).trim();
+            } else {
+              if (buf) chunks.push(buf);
+              buf = w;
+            }
+          }
+        }
+      }
+    }
+    if (buf) chunks.push(buf);
+    return chunks;
   },
 
   stop() {
+    this.audioSeq += 1;
+    if (this.currentAudio) {
+      try {
+        this.currentAudio.pause();
+        this.currentAudio.src = "";
+      } catch (_) {}
+      this.currentAudio = null;
+    }
     if (this.supported) {
       try { window.speechSynthesis.cancel(); } catch (_) {}
     }
@@ -303,37 +416,92 @@ const VoiceAssistant = {
     });
   },
 
-  speak(text, { force = false } = {}) {
-    if (!this.supported || (!this.enabled && !force) || !text) return;
-    const cfg = LANG_CONFIG[this.lang] || LANG_CONFIG.en;
-    try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = cfg.locale;
-      utter.rate = this.lang === "en" ? 0.96 : 0.92;
-      utter.pitch = 1.0;
-
-      const matched = this.pickVoice(this.lang);
-      if (matched) {
-        utter.voice = matched;
-      } else if (force && this.lang !== "en") {
-        // Inform user gently if the device lacks a Tamil/Hindi TTS voice pack
-        if (typeof showToast === "function") {
-          showToast(
-            `${cfg.label} voice pack not installed on this device — browser will use default audio.`,
-            ""
-          );
-        }
-      }
-
-      utter.onstart = () => this.setSpeakingUI(true);
-      utter.onend = () => this.setSpeakingUI(false);
-      utter.onerror = () => this.setSpeakingUI(false);
-      this.currentUtterance = utter;
-      window.speechSynthesis.speak(utter);
-    } catch (_) {
+  // Fallback cloud TTS audio playback (for devices missing Tamil/Hindi OS voice packs)
+  playFallbackAudio(text, langCode, seq) {
+    const cfg = LANG_CONFIG[langCode] || LANG_CONFIG.en;
+    const chunks = this.splitChunks(text, 165);
+    if (!chunks.length) {
       this.setSpeakingUI(false);
+      return;
     }
+
+    const playNext = (idx) => {
+      if (seq !== this.audioSeq || !this.enabled && !this._forcePlay) {
+        this.setSpeakingUI(false);
+        return;
+      }
+      if (idx >= chunks.length) {
+        this.currentAudio = null;
+        this.setSpeakingUI(false);
+        return;
+      }
+      const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&tl=${encodeURIComponent(cfg.ttsCode)}&client=tw-ob&q=${encodeURIComponent(chunks[idx])}`;
+      const audio = new Audio(url);
+      this.currentAudio = audio;
+      this.setSpeakingUI(true);
+      audio.onended = () => playNext(idx + 1);
+      audio.onerror = () => {
+        this.currentAudio = null;
+        this.setSpeakingUI(false);
+      };
+      audio.play().catch(() => {
+        // Browser blocked autoplay before user click
+        this.currentAudio = null;
+        this.setSpeakingUI(false);
+        this.pendingUnlockSpeak = true;
+      });
+    };
+
+    playNext(0);
+  },
+
+  speak(text, { force = false, prefix = "" } = {}) {
+    if ((!this.enabled && !force) || !text) return;
+    const fullText = prefix ? `${prefix} ${text}` : text;
+    const langCode = this.lang;
+    const cfg = LANG_CONFIG[langCode] || LANG_CONFIG.en;
+
+    this.stop();
+    this._forcePlay = force;
+    const seq = this.audioSeq;
+
+    const matched = this.supported ? this.pickVoice(langCode) : null;
+
+    // If device has a real matching voice (e.g. Google/Microsoft Tamil, Hindi, Indian English), use it.
+    // Otherwise use cloud TTS audio fallback so Tamil & Hindi actually speak clearly!
+    if (matched) {
+      try {
+        const utter = new SpeechSynthesisUtterance(fullText);
+        utter.voice = matched;
+        utter.lang = matched.lang || cfg.locale;
+        utter.rate = langCode === "en" ? 0.96 : 0.9;
+        utter.pitch = 1.0;
+
+        utter.onstart = () => {
+          if (seq === this.audioSeq) this.setSpeakingUI(true);
+        };
+        utter.onend = () => {
+          if (seq === this.audioSeq) this.setSpeakingUI(false);
+        };
+        utter.onerror = (ev) => {
+          if (seq !== this.audioSeq) return;
+          if (ev && (ev.error === "not-allowed" || ev.error === "interrupted")) {
+            this.setSpeakingUI(false);
+            if (ev.error === "not-allowed") this.pendingUnlockSpeak = true;
+            return;
+          }
+          // Try audio fallback if synthesis fails
+          this.playFallbackAudio(fullText, langCode, seq);
+        };
+
+        this.currentUtterance = utter;
+        window.speechSynthesis.speak(utter);
+        return;
+      } catch (_) {}
+    }
+
+    // No native matching voice installed on device -> cloud TTS audio fallback
+    this.playFallbackAudio(fullText, langCode, seq);
   },
 
   getStepInstruction(step, txnType = "Deposit", amount = 0) {
@@ -348,12 +516,17 @@ const VoiceAssistant = {
     return "";
   },
 
-  speakStep(step, txnType = "Deposit", amount = 0, { force = false } = {}) {
+  speakStep(step, txnType = "Deposit", amount = 0, { force = false, prefix = "" } = {}) {
     const key = `${this.lang}:${step}:${txnType}:${amount}`;
     if (!force && this.lastSpokenStepKey === key) return;
     this.lastSpokenStepKey = key;
     const text = this.getStepInstruction(step, txnType, amount);
-    this.speak(text, { force });
+    this.speak(text, { force, prefix });
+  },
+
+  speakAction(key, ...args) {
+    const text = this.tv(key, ...args);
+    if (text) this.speak(text);
   },
 
   speakError(msg) {
@@ -362,8 +535,7 @@ const VoiceAssistant = {
   },
 
   speakSubmitted() {
-    const v = VOICE_TEXT[this.lang] || VOICE_TEXT.en;
-    this.speak(v.submitted);
+    this.speakAction("submitted");
   },
 
   setLanguage(lang, { speakCurrent = true } = {}) {
@@ -371,12 +543,18 @@ const VoiceAssistant = {
     this.lang = lang;
     localStorage.setItem("kiosk_lang", lang);
     this.lastSpokenStepKey = null;
+    this.pendingUnlockSpeak = false;
     this.applyLanguage(lang);
     this.syncControls();
 
+    // Always announce the selected language + current step instruction clearly
     if (speakCurrent && typeof state !== "undefined") {
       const amt = state.challan ? state.challan.amount : 0;
-      this.speakStep(state.step, state.transactionType, amt, { force: this.enabled });
+      const welcome = this.tv("langSwitched");
+      this.speakStep(state.step, state.transactionType, amt, {
+        force: this.enabled,
+        prefix: welcome,
+      });
     }
   },
 

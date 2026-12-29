@@ -177,6 +177,7 @@ function openDenomKeypad(note) {
   document.getElementById("dkTitle").textContent = `Enter Count for ₹ ${note}`;
   renderDenomKeypad();
   document.getElementById("denomKeypadModal").classList.remove("hidden");
+  if (window.VoiceAssistant) window.VoiceAssistant.speakAction("denomNote", note);
 }
 
 function closeDenomKeypad() {
@@ -228,7 +229,6 @@ function resetKiosk() {
   document.getElementById("denomError").classList.add("hidden");
   document.getElementById("printerFeedback").textContent = "";
   setStep(1);
-  loadSamplePassbooks();
 }
 
 async function loadHealth() {
@@ -250,32 +250,9 @@ async function loadHealth() {
 }
 
 async function loadSamplePassbooks() {
+  // Sample passbook tray removed from customer screen per request
   const list = document.getElementById("samplePassbooks");
-  const count = document.getElementById("sampleCount");
-  try {
-    const data = await API.listDemoAccounts();
-    const accounts = data.accounts || [];
-    count.textContent = `${accounts.length} account${accounts.length === 1 ? "" : "s"}`;
-    list.innerHTML = accounts.map((acc) => `
-      <button type="button" class="passbook-card" data-code="${acc.barcode}">
-        <div>
-          <div class="pb-bank">PASSBOOK · ${acc.account_type}</div>
-          <div class="pb-name">${acc.holder_name}</div>
-          <div class="pb-meta">A/C ${acc.account_no} · ${acc.balance_formatted}</div>
-        </div>
-        <div class="pb-barcode">
-          <div class="pb-bars"></div>
-          <div class="pb-code">${acc.barcode}</div>
-        </div>
-      </button>
-    `).join("");
-
-    list.querySelectorAll(".passbook-card").forEach((btn) => {
-      btn.addEventListener("click", () => handleScan(btn.dataset.code));
-    });
-  } catch (err) {
-    list.innerHTML = `<div class="inline-error">Could not load accounts from backend.</div>`;
-  }
+  if (!list) return;
 }
 
 async function handleScan(rawCode) {
@@ -285,6 +262,9 @@ async function handleScan(rawCode) {
   if (!code) {
     errEl.textContent = "Please scan a passbook barcode or enter an account number.";
     errEl.classList.remove("hidden");
+    if (window.VoiceAssistant) {
+      window.VoiceAssistant.speakError(window.VoiceAssistant.tv("emptyScan"));
+    }
     return;
   }
 
@@ -390,19 +370,28 @@ async function generateChallan() {
       ? "Please enter at least one currency note count."
       : `Please enter an amount of at least ${formatINR(state.limits.min_amount)}.`;
     errEl.classList.remove("hidden");
-    if (window.VoiceAssistant) window.VoiceAssistant.speakError(errEl.textContent);
+    if (window.VoiceAssistant) {
+      const msg = isDeposit
+        ? window.VoiceAssistant.tv("noNotes")
+        : window.VoiceAssistant.tv("minAmt", state.limits.min_amount);
+      window.VoiceAssistant.speakError(msg);
+    }
     return;
   }
   if (amount > state.limits.max_amount) {
     errEl.textContent = `Maximum single challan amount is ${formatINR(state.limits.max_amount)}.`;
     errEl.classList.remove("hidden");
-    if (window.VoiceAssistant) window.VoiceAssistant.speakError(errEl.textContent);
+    if (window.VoiceAssistant) {
+      window.VoiceAssistant.speakError(window.VoiceAssistant.tv("maxAmt", state.limits.max_amount));
+    }
     return;
   }
   if (!isDeposit && amount > state.account.balance) {
     errEl.textContent = `Insufficient balance. Available: ${state.account.balance_formatted}.`;
     errEl.classList.remove("hidden");
-    if (window.VoiceAssistant) window.VoiceAssistant.speakError(errEl.textContent);
+    if (window.VoiceAssistant) {
+      window.VoiceAssistant.speakError(window.VoiceAssistant.tv("insufficientBal", state.account.balance_formatted));
+    }
     return;
   }
 
@@ -566,6 +555,7 @@ function setupEvents() {
       state.amountStr = chip.dataset.amt;
       document.getElementById("step5Error").classList.add("hidden");
       renderAmount();
+      if (window.VoiceAssistant) window.VoiceAssistant.speakAction("quickAmount", Number(chip.dataset.amt));
     });
   });
 
@@ -631,6 +621,7 @@ function setupEvents() {
   // Step 7 actions
   document.getElementById("btnPrintReceipt").addEventListener("click", async () => {
     if (!state.challan) return;
+    if (window.VoiceAssistant) window.VoiceAssistant.speakAction("printing");
     try {
       const res = await API.printChallan(state.challan.challan_no);
       state.challan = res.challan;
@@ -742,7 +733,11 @@ function startClock() {
 document.addEventListener("DOMContentLoaded", () => {
   startClock();
   setupEvents();
-  if (window.VoiceAssistant) window.VoiceAssistant.init();
+  if (window.VoiceAssistant) {
+    window.VoiceAssistant.init();
+    if (window.VoiceAssistant.enabled) {
+      window.VoiceAssistant.speakStep(1, "Deposit", 0);
+    }
+  }
   loadHealth();
-  loadSamplePassbooks();
 });

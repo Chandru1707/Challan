@@ -477,7 +477,9 @@ body {
 /* -------------------- STEP 1: SCANNER & PASSBOOKS -------------------- */
 .step1-grid {
   display: grid;
-  grid-template-columns: 1.05fr 1fr;
+  grid-template-columns: 1fr;
+  max-width: 680px;
+  margin: 0 auto;
   gap: 24px;
   align-items: start;
 }
