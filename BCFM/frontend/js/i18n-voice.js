@@ -397,6 +397,10 @@ const VoiceAssistant = {
 
   stop() {
     this.audioSeq += 1;
+    if (this._watchdog) {
+      clearTimeout(this._watchdog);
+      this._watchdog = null;
+    }
     if (this.currentAudio) {
       try {
         this.currentAudio.pause();
@@ -416,17 +420,68 @@ const VoiceAssistant = {
     });
   },
 
-  // Fallback cloud TTS audio playback (for devices missing Tamil/Hindi OS voice packs)
-  playFallbackAudio(text, langCode, seq) {
+  speakViaSynthesis(fullText, langCode, seq, matched = null) {
+    if (!this.supported || seq !== this.audioSeq) {
+      this.setSpeakingUI(false);
+      return false;
+    }
     const cfg = LANG_CONFIG[langCode] || LANG_CONFIG.en;
-    const chunks = this.splitChunks(text, 165);
+    try {
+      const utter = new SpeechSynthesisUtterance(fullText);
+      if (matched) utter.voice = matched;
+      utter.lang = (matched && matched.lang) || cfg.locale;
+      utter.rate = langCode === "en" ? 0.96 : 0.9;
+      utter.pitch = 1.0;
+
+      let started = false;
+      // Watchdog: if a broken OS voice stalls silently without firing onstart/onerror, fall back to cloud TTS
+      this._watchdog = setTimeout(() => {
+        if (!started && seq === this.audioSeq && matched) {
+          try { window.speechSynthesis.cancel(); } catch (_) {}
+          this.playFallbackAudio(fullText, langCode, seq, false);
+        }
+      }, 1500);
+
+      utter.onstart = () => {
+        started = true;
+        if (this._watchdog) { clearTimeout(this._watchdog); this._watchdog = null; }
+        if (seq === this.audioSeq) this.setSpeakingUI(true);
+      };
+      utter.onend = () => {
+        if (this._watchdog) { clearTimeout(this._watchdog); this._watchdog = null; }
+        if (seq === this.audioSeq) this.setSpeakingUI(false);
+      };
+      utter.onerror = (ev) => {
+        if (this._watchdog) { clearTimeout(this._watchdog); this._watchdog = null; }
+        if (seq !== this.audioSeq) return;
+        if (ev && (ev.error === "not-allowed" || ev.error === "interrupted")) {
+          this.setSpeakingUI(false);
+          if (ev.error === "not-allowed") this.pendingUnlockSpeak = true;
+          return;
+        }
+        this.playFallbackAudio(fullText, langCode, seq, false);
+      };
+
+      this.currentUtterance = utter;
+      window.speechSynthesis.speak(utter);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  },
+
+  // Cloud TTS audio playback (requires no-referrer meta tag so Google TTS returns HTTP 200)
+  playFallbackAudio(text, langCode, seq, allowSynthFallback = true) {
+    const cfg = LANG_CONFIG[langCode] || LANG_CONFIG.en;
+    const maxLen = langCode === "ta" ? 140 : 165;
+    const chunks = this.splitChunks(text, maxLen);
     if (!chunks.length) {
       this.setSpeakingUI(false);
       return;
     }
 
     const playNext = (idx) => {
-      if (seq !== this.audioSeq || !this.enabled && !this._forcePlay) {
+      if (seq !== this.audioSeq || (!this.enabled && !this._forcePlay)) {
         this.setSpeakingUI(false);
         return;
       }
@@ -436,19 +491,36 @@ const VoiceAssistant = {
         return;
       }
       const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&tl=${encodeURIComponent(cfg.ttsCode)}&client=tw-ob&q=${encodeURIComponent(chunks[idx])}`;
-      const audio = new Audio(url);
+      const audio = new Audio();
+      audio.referrerPolicy = "no-referrer";
+      audio.preload = "auto";
+      audio.src = url;
       this.currentAudio = audio;
       this.setSpeakingUI(true);
       audio.onended = () => playNext(idx + 1);
       audio.onerror = () => {
         this.currentAudio = null;
-        this.setSpeakingUI(false);
+        if (seq !== this.audioSeq) return;
+        if (allowSynthFallback && this.supported) {
+          this.speakViaSynthesis(chunks.slice(idx).join(" "), langCode, seq, this.pickVoice(langCode));
+        } else {
+          this.setSpeakingUI(false);
+        }
       };
-      audio.play().catch(() => {
-        // Browser blocked autoplay before user click
+      audio.play().catch((err) => {
         this.currentAudio = null;
-        this.setSpeakingUI(false);
-        this.pendingUnlockSpeak = true;
+        if (seq !== this.audioSeq) return;
+        if (err && err.name === "NotAllowedError") {
+          // Browser blocked autoplay before user click
+          this.setSpeakingUI(false);
+          this.pendingUnlockSpeak = true;
+          return;
+        }
+        if (allowSynthFallback && this.supported) {
+          this.speakViaSynthesis(chunks.slice(idx).join(" "), langCode, seq, this.pickVoice(langCode));
+        } else {
+          this.setSpeakingUI(false);
+        }
       });
     };
 
@@ -459,49 +531,25 @@ const VoiceAssistant = {
     if ((!this.enabled && !force) || !text) return;
     const fullText = prefix ? `${prefix} ${text}` : text;
     const langCode = this.lang;
-    const cfg = LANG_CONFIG[langCode] || LANG_CONFIG.en;
 
     this.stop();
     this._forcePlay = force;
     const seq = this.audioSeq;
 
+    // For Tamil, use cloud TTS MP3 first (works cleanly everywhere with no-referrer)
+    // because many Windows/Chrome setups list silent or missing ta-IN OS voices.
+    if (langCode === "ta") {
+      this.playFallbackAudio(fullText, langCode, seq, true);
+      return;
+    }
+
     const matched = this.supported ? this.pickVoice(langCode) : null;
-
-    // If device has a real matching voice (e.g. Google/Microsoft Tamil, Hindi, Indian English), use it.
-    // Otherwise use cloud TTS audio fallback so Tamil & Hindi actually speak clearly!
     if (matched) {
-      try {
-        const utter = new SpeechSynthesisUtterance(fullText);
-        utter.voice = matched;
-        utter.lang = matched.lang || cfg.locale;
-        utter.rate = langCode === "en" ? 0.96 : 0.9;
-        utter.pitch = 1.0;
-
-        utter.onstart = () => {
-          if (seq === this.audioSeq) this.setSpeakingUI(true);
-        };
-        utter.onend = () => {
-          if (seq === this.audioSeq) this.setSpeakingUI(false);
-        };
-        utter.onerror = (ev) => {
-          if (seq !== this.audioSeq) return;
-          if (ev && (ev.error === "not-allowed" || ev.error === "interrupted")) {
-            this.setSpeakingUI(false);
-            if (ev.error === "not-allowed") this.pendingUnlockSpeak = true;
-            return;
-          }
-          // Try audio fallback if synthesis fails
-          this.playFallbackAudio(fullText, langCode, seq);
-        };
-
-        this.currentUtterance = utter;
-        window.speechSynthesis.speak(utter);
-        return;
-      } catch (_) {}
+      if (this.speakViaSynthesis(fullText, langCode, seq, matched)) return;
     }
 
     // No native matching voice installed on device -> cloud TTS audio fallback
-    this.playFallbackAudio(fullText, langCode, seq);
+    this.playFallbackAudio(fullText, langCode, seq, false);
   },
 
   getStepInstruction(step, txnType = "Deposit", amount = 0) {
