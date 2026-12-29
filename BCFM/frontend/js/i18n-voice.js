@@ -219,8 +219,8 @@ const VOICE_TEXT = {
   en: {
     langSwitched: "English language selected.",
     step1: "Step 1. Welcome to the Bank Challan Filling Machine. Please place your passbook barcode near the scanner, or enter your account number and press Scan.",
-    step2: "Step 2. Account found. Your passbook barcode was read successfully.",
-    step3: "Step 3. Fetching your account details. Please wait a moment.",
+    step2: "Account found.",
+    step3: "Fetching your account details. Please wait.",
     step4: "Step 4. Please select Deposit to add cash, or Withdrawal to take cash.",
     step5Deposit: "Step 5. You selected Deposit. Enter the number of notes for each denomination, such as five hundred, two hundred, or one hundred rupees. Then press OK to generate your challan.",
     step5Withdrawal: "Step 5. You selected Withdrawal. Please enter the withdrawal amount using the keypad, then press OK to generate your challan.",
@@ -240,8 +240,8 @@ const VOICE_TEXT = {
   ta: {
     langSwitched: "தமிழ் மொழி தேர்ந்தெடுக்கப்பட்டது.",
     step1: "படி ஒன்று. வங்கி சலான் நிரப்பும் இயந்திரத்திற்கு வரவேற்கிறோம். தயவுசெய்து உங்கள் பாஸ்புக் பார்கோடை ஸ்கேனரில் காட்டவும், அல்லது உங்கள் கணக்கு எண்ணை உள்ளிட்டு ஸ்கேன் அழுத்தவும்.",
-    step2: "படி இரண்டு. கணக்கு கிடைத்தது. உங்கள் பாஸ்புக் பார்கோடு வெற்றிகரமாக படிக்கப்பட்டது.",
-    step3: "படி மூன்று. உங்கள் கணக்கு விவரங்கள் பெறப்படுகின்றன. தயவுசெய்து சிறிது நேரம் காத்திருக்கவும்.",
+    step2: "கணக்கு கிடைத்தது.",
+    step3: "கணக்கு விவரங்கள் பெறப்படுகின்றன.",
     step4: "படி நான்கு. பணம் செலுத்த டெபாசிட், அல்லது பணம் எடுக்க வித்ட்ராயல் என்பதைத் தேர்ந்தெடுக்கவும்.",
     step5Deposit: "படி ஐந்து. பணம் செலுத்துதலைத் தேர்ந்தெடுத்துள்ளீர்கள். ஒவ்வொரு நோட்டின் எண்ணிக்கையையும் உள்ளிடவும். உதாரணமாக ஐநூறு, இருநூறு, நூறு ரூபாய் நோட்டுகள். பின்னர் சலான் உருவாக்க சரி என்பதை அழுத்தவும்.",
     step5Withdrawal: "படி ஐந்து. பணம் எடுத்தலைத் தேர்ந்தெடுத்துள்ளீர்கள். விசைப்பலகையைப் பயன்படுத்தி எடுக்கும் தொகையை உள்ளிட்டு, சரி என்பதை அழுத்தவும்.",
@@ -261,8 +261,8 @@ const VOICE_TEXT = {
   hi: {
     langSwitched: "हिन्दी भाषा चुनी गई है।",
     step1: "चरण एक। बैंक चालान भरने की मशीन में आपका स्वागत है। कृपया अपनी पासबुक बारकोड स्कैनर के पास रखें, या अपना खाता नंबर दर्ज करके स्कैन दबाएँ।",
-    step2: "चरण दो। खाता मिल गया। आपकी पासबुक का बारकोड सफलतापूर्वक पढ़ा गया।",
-    step3: "चरण तीन। आपके खाते का विवरण प्राप्त किया जा रहा है। कृपया प्रतीक्षा करें।",
+    step2: "खाता मिल गया।",
+    step3: "खाता विवरण प्राप्त किया जा रहा है।",
     step4: "चरण चार। पैसे जमा करने के लिए जमा, या पैसे निकालने के लिए निकासी चुनें।",
     step5Deposit: "चरण पाँच। आपने जमा चुना है। प्रत्येक नोट की संख्या दर्ज करें, जैसे पाँच सौ, दो सौ, और सौ रुपये के नोट। फिर चालान बनाने के लिए ओके दबाएँ।",
     step5Withdrawal: "चरण पाँच। आपने निकासी चुनी है। कृपया कीपैड से राशि दर्ज करें और चालान बनाने के लिए ओके दबाएँ।",
@@ -401,17 +401,45 @@ const VoiceAssistant = {
       clearTimeout(this._watchdog);
       this._watchdog = null;
     }
+    if (this._endTimer) {
+      clearTimeout(this._endTimer);
+      this._endTimer = null;
+    }
+    if (this.currentUtterance) {
+      try {
+        this.currentUtterance.onstart = null;
+        this.currentUtterance.onend = null;
+        this.currentUtterance.onerror = null;
+      } catch (_) {}
+      this.currentUtterance = null;
+    }
     if (this.currentAudio) {
       try {
+        this.currentAudio.onended = null;
+        this.currentAudio.onerror = null;
+        this.currentAudio.onplay = null;
         this.currentAudio.pause();
-        this.currentAudio.src = "";
+        this.currentAudio.removeAttribute("src");
+        this.currentAudio.load();
       } catch (_) {}
       this.currentAudio = null;
     }
     if (this.supported) {
       try { window.speechSynthesis.cancel(); } catch (_) {}
     }
+    this._onDone = null;
     this.setSpeakingUI(false);
+  },
+
+  finish(seq) {
+    if (seq !== this.audioSeq) return;
+    if (this._watchdog) { clearTimeout(this._watchdog); this._watchdog = null; }
+    this.currentAudio = null;
+    this.currentUtterance = null;
+    this.setSpeakingUI(false);
+    const cb = this._onDone;
+    this._onDone = null;
+    if (typeof cb === "function") cb();
   },
 
   setSpeakingUI(isSpeaking) {
@@ -422,11 +450,23 @@ const VoiceAssistant = {
 
   speakViaSynthesis(fullText, langCode, seq, matched = null) {
     if (!this.supported || seq !== this.audioSeq) {
-      this.setSpeakingUI(false);
+      this.finish(seq);
       return false;
     }
     const cfg = LANG_CONFIG[langCode] || LANG_CONFIG.en;
     try {
+      // Ensure zero audio element overlap before starting synthesis
+      if (this.currentAudio) {
+        try {
+          this.currentAudio.onended = null;
+          this.currentAudio.onerror = null;
+          this.currentAudio.pause();
+          this.currentAudio.removeAttribute("src");
+        } catch (_) {}
+        this.currentAudio = null;
+      }
+      window.speechSynthesis.cancel();
+
       const utter = new SpeechSynthesisUtterance(fullText);
       if (matched) utter.voice = matched;
       utter.lang = (matched && matched.lang) || cfg.locale;
@@ -437,6 +477,9 @@ const VoiceAssistant = {
       // Watchdog: if a broken OS voice stalls silently without firing onstart/onerror, fall back to cloud TTS
       this._watchdog = setTimeout(() => {
         if (!started && seq === this.audioSeq && matched) {
+          utter.onstart = null;
+          utter.onend = null;
+          utter.onerror = null;
           try { window.speechSynthesis.cancel(); } catch (_) {}
           this.playFallbackAudio(fullText, langCode, seq, false);
         }
@@ -448,15 +491,14 @@ const VoiceAssistant = {
         if (seq === this.audioSeq) this.setSpeakingUI(true);
       };
       utter.onend = () => {
-        if (this._watchdog) { clearTimeout(this._watchdog); this._watchdog = null; }
-        if (seq === this.audioSeq) this.setSpeakingUI(false);
+        this.finish(seq);
       };
       utter.onerror = (ev) => {
         if (this._watchdog) { clearTimeout(this._watchdog); this._watchdog = null; }
         if (seq !== this.audioSeq) return;
         if (ev && (ev.error === "not-allowed" || ev.error === "interrupted")) {
-          this.setSpeakingUI(false);
           if (ev.error === "not-allowed") this.pendingUnlockSpeak = true;
+          this.finish(seq);
           return;
         }
         this.playFallbackAudio(fullText, langCode, seq, false);
@@ -476,18 +518,22 @@ const VoiceAssistant = {
     const maxLen = langCode === "ta" ? 140 : 165;
     const chunks = this.splitChunks(text, maxLen);
     if (!chunks.length) {
-      this.setSpeakingUI(false);
+      this.finish(seq);
       return;
+    }
+
+    // Ensure speechSynthesis is completely silent before playing MP3 audio
+    if (this.supported) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
     }
 
     const playNext = (idx) => {
       if (seq !== this.audioSeq || (!this.enabled && !this._forcePlay)) {
-        this.setSpeakingUI(false);
+        this.finish(seq);
         return;
       }
       if (idx >= chunks.length) {
-        this.currentAudio = null;
-        this.setSpeakingUI(false);
+        this.finish(seq);
         return;
       }
       const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&tl=${encodeURIComponent(cfg.ttsCode)}&client=tw-ob&q=${encodeURIComponent(chunks[idx])}`;
@@ -497,29 +543,32 @@ const VoiceAssistant = {
       audio.src = url;
       this.currentAudio = audio;
       this.setSpeakingUI(true);
-      audio.onended = () => playNext(idx + 1);
-      audio.onerror = () => {
-        this.currentAudio = null;
+      audio.onended = () => {
         if (seq !== this.audioSeq) return;
+        playNext(idx + 1);
+      };
+      audio.onerror = () => {
+        if (seq !== this.audioSeq) return;
+        this.currentAudio = null;
         if (allowSynthFallback && this.supported) {
           this.speakViaSynthesis(chunks.slice(idx).join(" "), langCode, seq, this.pickVoice(langCode));
         } else {
-          this.setSpeakingUI(false);
+          this.finish(seq);
         }
       };
       audio.play().catch((err) => {
-        this.currentAudio = null;
         if (seq !== this.audioSeq) return;
+        this.currentAudio = null;
         if (err && err.name === "NotAllowedError") {
           // Browser blocked autoplay before user click
-          this.setSpeakingUI(false);
           this.pendingUnlockSpeak = true;
+          this.finish(seq);
           return;
         }
         if (allowSynthFallback && this.supported) {
           this.speakViaSynthesis(chunks.slice(idx).join(" "), langCode, seq, this.pickVoice(langCode));
         } else {
-          this.setSpeakingUI(false);
+          this.finish(seq);
         }
       });
     };
@@ -527,13 +576,17 @@ const VoiceAssistant = {
     playNext(0);
   },
 
-  speak(text, { force = false, prefix = "" } = {}) {
-    if ((!this.enabled && !force) || !text) return;
+  speak(text, { force = false, prefix = "", onDone = null } = {}) {
+    if ((!this.enabled && !force) || !text) {
+      if (typeof onDone === "function") onDone();
+      return;
+    }
     const fullText = prefix ? `${prefix} ${text}` : text;
     const langCode = this.lang;
 
     this.stop();
     this._forcePlay = force;
+    this._onDone = typeof onDone === "function" ? onDone : null;
     const seq = this.audioSeq;
 
     // For Tamil, use cloud TTS MP3 first (works cleanly everywhere with no-referrer)
@@ -552,6 +605,32 @@ const VoiceAssistant = {
     this.playFallbackAudio(fullText, langCode, seq, false);
   },
 
+  // Speak a step AND wait until audio completes (+ brief pause) before moving to next step.
+  // Prevents voice cutting off or merging when auto-advancing (e.g., Step 2 -> 3 -> 4, Step 6 -> 7).
+  speakStepAndWait(step, txnType = "Deposit", amount = 0, { fallbackMs = 1200, pauseMs = 400, maxMs = 9000 } = {}) {
+    return new Promise((resolve) => {
+      if (!this.enabled) {
+        const t = setTimeout(() => resolve(true), fallbackMs);
+        if (typeof state !== "undefined" && Array.isArray(state.timers)) state.timers.push(t);
+        return;
+      }
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(cap);
+        const p = setTimeout(() => resolve(true), pauseMs);
+        if (typeof state !== "undefined" && Array.isArray(state.timers)) state.timers.push(p);
+      };
+      const cap = setTimeout(done, maxMs);
+      if (typeof state !== "undefined" && Array.isArray(state.timers)) state.timers.push(cap);
+      const key = `${this.lang}:${step}:${txnType}:${amount}`;
+      this.lastSpokenStepKey = key;
+      const text = this.getStepInstruction(step, txnType, amount);
+      this.speak(text, { onDone: done });
+    });
+  },
+
   getStepInstruction(step, txnType = "Deposit", amount = 0) {
     const v = VOICE_TEXT[this.lang] || VOICE_TEXT.en;
     if (step === 1) return v.step1;
@@ -564,12 +643,15 @@ const VoiceAssistant = {
     return "";
   },
 
-  speakStep(step, txnType = "Deposit", amount = 0, { force = false, prefix = "" } = {}) {
+  speakStep(step, txnType = "Deposit", amount = 0, { force = false, prefix = "", onDone = null } = {}) {
     const key = `${this.lang}:${step}:${txnType}:${amount}`;
-    if (!force && this.lastSpokenStepKey === key) return;
+    if (!force && this.lastSpokenStepKey === key) {
+      if (typeof onDone === "function") onDone();
+      return;
+    }
     this.lastSpokenStepKey = key;
     const text = this.getStepInstruction(step, txnType, amount);
-    this.speak(text, { force, prefix });
+    this.speak(text, { force, prefix, onDone });
   },
 
   speakAction(key, ...args) {

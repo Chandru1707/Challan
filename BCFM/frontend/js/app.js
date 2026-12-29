@@ -12,11 +12,13 @@ const state = {
   denominations: { 500: 0, 200: 0, 100: 0, 50: 0, 20: 0, 10: 0 },
   challan: null,
   timers: [],
+  flowId: 0,
   scanBuffer: "",
   lastKeyTime: 0,
 };
 
 function clearTimers() {
+  state.flowId += 1;
   state.timers.forEach((t) => clearTimeout(t));
   state.timers = [];
 }
@@ -57,7 +59,7 @@ function numberToIndianWords(num) {
   return `${parts.join(" ")} Rupee${n === 1 ? "" : "s"} Only`;
 }
 
-function setStep(stepNumber) {
+function setStep(stepNumber, { silent = false } = {}) {
   state.step = stepNumber;
   document.querySelectorAll(".kiosk-panel").forEach((p) => p.classList.remove("active"));
   const target = document.getElementById(`step-${stepNumber}`);
@@ -69,7 +71,7 @@ function setStep(stepNumber) {
     item.classList.toggle("done", s < stepNumber);
   });
 
-  if (window.VoiceAssistant && document.getElementById("view-kiosk").classList.contains("active")) {
+  if (!silent && window.VoiceAssistant && document.getElementById("view-kiosk").classList.contains("active")) {
     const amt = state.challan ? state.challan.amount : 0;
     window.VoiceAssistant.speakStep(stepNumber, state.transactionType, amt);
   }
@@ -272,24 +274,39 @@ async function handleScan(rawCode) {
     const data = await API.lookupAccount(code);
     state.account = data.account;
     clearTimers();
+    const myFlow = state.flowId;
 
-    // STEP 2: Barcode Read -> Account Found
+    // STEP 2: Barcode Read -> Account Found (wait for voice to finish cleanly — zero overlap!)
     document.getElementById("step2Code").textContent = state.account.barcode;
-    setStep(2);
+    setStep(2, { silent: true });
+    if (window.VoiceAssistant) {
+      await window.VoiceAssistant.speakStepAndWait(2, state.transactionType, 0, {
+        fallbackMs: 1000,
+        pauseMs: 400,
+        maxMs: 6000,
+      });
+    } else {
+      await new Promise((r) => state.timers.push(setTimeout(r, 1000)));
+    }
+    if (myFlow !== state.flowId || !state.account) return;
 
-    // Auto-advance to STEP 3: Raspberry Pi Fetching Account Details
-    const t1 = setTimeout(() => {
-      populateStep3(state.account);
-      setStep(3);
+    // STEP 3: Fetching Account Details (wait for voice to finish cleanly!)
+    populateStep3(state.account);
+    setStep(3, { silent: true });
+    if (window.VoiceAssistant) {
+      await window.VoiceAssistant.speakStepAndWait(3, state.transactionType, 0, {
+        fallbackMs: 1200,
+        pauseMs: 450,
+        maxMs: 7000,
+      });
+    } else {
+      await new Promise((r) => state.timers.push(setTimeout(r, 1200)));
+    }
+    if (myFlow !== state.flowId || !state.account) return;
 
-      // Auto-advance to STEP 4: Select Transaction
-      const t2 = setTimeout(() => {
-        populateStep4(state.account);
-        setStep(4);
-      }, 1250);
-      state.timers.push(t2);
-    }, 950);
-    state.timers.push(t1);
+    // STEP 4: Select Transaction (speaks completely uninterrupted!)
+    populateStep4(state.account);
+    setStep(4);
   } catch (err) {
     errEl.textContent = err.message || "Account not found.";
     errEl.classList.remove("hidden");
@@ -411,20 +428,29 @@ async function generateChallan() {
     state.account.balance = res.challan.balance_after;
     state.account.balance_formatted = res.challan.balance_after_formatted;
 
-    // STEP 6: Challan Generated Successfully!
+    // STEP 6: Challan Generated Successfully! (wait for voice to finish before Step 7!)
     document.getElementById("s6ChallanNo").textContent = state.challan.challan_no;
     document.getElementById("s6Type").textContent = state.challan.transaction_type;
     document.getElementById("s6Amount").textContent = state.challan.amount_formatted;
     document.getElementById("s6NewBalance").textContent = state.challan.balance_after_formatted;
-    setStep(6);
+    clearTimers();
+    const myFlow = state.flowId;
+    setStep(6, { silent: true });
     showToast("Challan Generated Successfully!", "success");
 
-    // Smooth auto-advance to STEP 7 thermal printer view
-    clearTimers();
-    const t = setTimeout(() => {
-      openStep7(state.challan, true);
-    }, 1450);
-    state.timers.push(t);
+    if (window.VoiceAssistant) {
+      await window.VoiceAssistant.speakStepAndWait(6, state.transactionType, state.challan.amount, {
+        fallbackMs: 1450,
+        pauseMs: 500,
+        maxMs: 9000,
+      });
+    } else {
+      await new Promise((r) => state.timers.push(setTimeout(r, 1450)));
+    }
+    if (myFlow !== state.flowId || !state.challan) return;
+
+    // Smooth transition to STEP 7 thermal printer view (speaks completely uninterrupted!)
+    openStep7(state.challan, true);
   } catch (err) {
     errEl.textContent = err.message;
     errEl.classList.remove("hidden");
